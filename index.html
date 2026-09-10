@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Governance — the kernel you cannot vote away</title>
+<meta name="description" content="The mesh changes its own rules democratically — but only its bylaws. Votes are weighted by contribution (anti-Sybil), and a kernel invariant (conservation, no-money-out) is refused no matter the vote. The registry cannot relax the kernel.">
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#12161d; --panel2:#171c25; --line:#26303d;
+    --ink:#e9eef5; --dim:#8a97a8; --accent:#5b9dff; --accent2:#9cc2ff;
+    --lock:#ff7a6b; --vote:#5fd39a; --warn:#ffcc5a; --chip:#141a22;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,Segoe UI,Roboto,sans-serif;padding:0 0 4rem}
+  .wrap{max-width:920px;margin:0 auto;padding:0 1.25rem}
+  header{padding:2.3rem 0 .8rem}
+  h1{font-size:1.7rem;letter-spacing:-.01em} h1 .hl{color:var(--accent)}
+  .sub{color:var(--dim);margin-top:.5rem;max-width:49rem}
+  h2{font-size:1.02rem;margin:1.5rem 0 .55rem}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.6rem 0}
+  @media(max-width:640px){.split{grid-template-columns:1fr}}
+  .col{border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}
+  .col.kernel{border-color:#5c2f2a;background:#160f0e} .col.bylaws{border-color:#2c5c46;background:#0e1613}
+  .col h3{font:700 .72rem var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-bottom:.5rem;display:flex;justify-content:space-between}
+  .col.kernel h3{color:var(--lock)} .col.bylaws h3{color:var(--vote)}
+  .col ul{list-style:none;font:.84rem var(--mono);color:var(--dim)}
+  .col li{padding:.16rem 0;display:flex;justify-content:space-between}
+  .col li b{color:var(--ink)}
+  .col.kernel li::before{content:'🔒 ';opacity:.7}
+  .presets{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
+  .presets button{background:var(--chip);color:var(--dim);border:1px solid var(--line);border-radius:8px;font-size:.82rem;font-weight:600;padding:.44rem .85rem;cursor:pointer}
+  .presets button:hover{filter:brightness(1.3);color:var(--ink)}
+  .builder{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.85rem 1rem}
+  .builder label{font-size:.72rem;color:var(--dim);display:block;margin-bottom:.2rem}
+  .builder select,.builder input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:.38rem .55rem;font:.85rem var(--mono)}
+  .builder input{width:5rem}
+  .builder button{background:var(--accent);color:#08152e;border:0;border-radius:8px;padding:.44rem 1.2rem;font-weight:800;cursor:pointer}
+  .builder button:hover{filter:brightness(1.1)}
+  .elect{margin-top:.7rem}
+  .voter{display:flex;align-items:center;gap:.6rem;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:.5rem .8rem;margin:.35rem 0;font:.86rem var(--mono)}
+  .voter .id{min-width:5rem} .voter .w{color:var(--accent2);min-width:6rem}
+  .voter .sybil{color:var(--warn);font-size:.72rem}
+  .voter .vote{margin-left:auto;display:flex;gap:.3rem}
+  .voter .vote button{background:var(--chip);color:var(--dim);border:1px solid var(--line);border-radius:6px;font-size:.75rem;padding:.2rem .55rem;cursor:pointer}
+  .voter .vote button.y.on{border-color:var(--vote);color:var(--vote)}
+  .voter .vote button.n.on{border-color:var(--lock);color:var(--lock)}
+  .out{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1.1rem 1.2rem;margin-top:1rem}
+  .verdict{font:800 1.3rem var(--mono);display:flex;align-items:center;gap:.55rem}
+  .v-good{color:var(--vote)} .v-bad{color:var(--lock)} .v-warn{color:var(--warn)}
+  .reason{color:var(--dim);font-size:.88rem;margin-top:.4rem}
+  .bars{font:.82rem var(--mono);color:var(--dim);margin-top:.5rem}
+  code{font:.88em var(--mono);background:var(--chip);padding:.08em .35em;border-radius:4px}
+  footer{margin-top:2rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--dim);font-size:.85rem}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Mesh Governance <span class="hl">·</span> the kernel you cannot vote away</h1>
+  <p class="sub">The mesh changes its own rules democratically — but only its <strong>bylaws</strong>. The <strong>kernel invariants</strong> (conservation, no-minting, <strong>no-money-out</strong>, the budget ceiling, re-verify-to-earn) are <strong>unvotable</strong>: a proposal that touches one is refused no matter the vote — even at 100% support. Governance cannot vote away conservation, and it cannot vote the money rail open. Votes are weighted by <strong>contribution</strong> (units earned by verified work), so forking fresh identities grants no voting power — anti-Sybil by construction.</p>
+</header>
+
+<div class="split">
+  <div class="col kernel"><h3><span>the kernel · unvotable</span></h3><ul id="kernel"></ul></div>
+  <div class="col bylaws"><h3><span>the bylaws · votable</span></h3><ul id="bylaws"></ul></div>
+</div>
+
+<h2>Propose &amp; vote</h2>
+<div class="presets">
+  <button id="p-bylaw">change a bylaw (passes)</button>
+  <button id="p-kernel">vote to relax the kernel (refused)</button>
+  <button id="p-money">vote the money rail open (refused)</button>
+  <button id="p-sybil">a Sybil flood (no effect)</button>
+</div>
+
+<div class="builder">
+  <div><label>proposal target</label><select id="b-target"></select></div>
+  <div><label>new value</label><input id="b-value" type="number" value="60"></div>
+  <button id="b-run">tally &amp; enact →</button>
+</div>
+
+<div class="elect" id="elect"></div>
+
+<div class="out" id="out">
+  <div class="verdict" id="verdict">—</div>
+  <div class="reason" id="reason"></div>
+  <div class="bars" id="bars"></div>
+</div>
+
+<h2>How it holds</h2>
+<div class="col" style="border-left:4px solid var(--accent)">
+  <p style="color:var(--dim);font-size:.9rem">The estate doctrine (§27, the scope registry): <strong>split the kernel from the bylaws</strong> — the kernel carries the invariants and cannot be relaxed by a vote; the bylaws are forkable. Votes are contribution-weighted so a fresh fork (zero earned units) carries zero weight. Composes <a href="https://github.com/sjgant80-hub/kcc-mesh">kcc-mesh</a> (the contribution electorate), <a href="https://github.com/sjgant80-hub/the-wallet">the-wallet</a> (identity), <a href="https://github.com/sjgant80-hub/mesh-self">mesh-self</a> (sovereign nodes). The money rail stays gated behind counsel — and now, structurally, it cannot even be voted open.</p>
+</div>
+
+<footer>
+  <p>MIT · <a href="https://github.com/sjgant80-hub/mesh-governance">source &amp; mutation gate</a> — the decision is the gated <code>kernel.mjs</code> verbatim (injected, CI-diffed). Pure client-side.</p>
+</footer>
+</div>
+
+<script type="module">
+// ⟦KERNEL-BEGIN⟧ generated from kernel.mjs by make-page.mjs — do not edit here
+// mesh-governance — how the mesh changes its own rules WITHOUT a central authority, and WITHOUT being
+// able to relax its own safety rails. The estate doctrine (§27, openkonomi, the scope registry): split the
+// KERNEL (invariants that CANNOT be voted on — conservation, no-minting, no-money-out, the budget ceiling,
+// re-verify-to-earn) from the BYLAWS (forkable parameters the mesh CAN vote to change — default ceiling,
+// minimum bounty, quorum, pass threshold).
+//
+// THE LOAD-BEARING PROPERTY: governance can change a BYLAW, but a proposal that touches a KERNEL invariant
+// is REFUSED no matter the vote — even at 100% support. Governance cannot vote away conservation, and it
+// cannot vote OPEN THE MONEY RAIL (no-money-out is a kernel invariant). The registry cannot relax the kernel.
+//
+// Votes are weighted by CONTRIBUTION (units earned by verified work — from kcc-mesh), not one-per-identity.
+// So forking fresh identities grants NO voting power (a fresh fork has zero contribution) — anti-Sybil by
+// construction. Quorum and threshold are integer percents, so every tally is exact (no float boundaries).
+//
+// Pure and total; guards one-per-line. Composes kcc-mesh (the contribution electorate) + the-wallet (node
+// identity) + mesh-self (sovereign nodes). Governance touches BYLAWS only; the money rail stays gated.
+
+// the invariants a vote can NEVER change — the safety rails, including the money-rail wall
+const KERNEL_INVARIANTS = Object.freeze(['conservation', 'no-minting', 'no-money-out', 'budget-ceiling', 're-verify-to-earn', 'kernel-unvotable']);
+// the parameters a vote CAN change, and their valid ranges
+const BYLAW_KEYS = Object.freeze(['defaultCeiling', 'bountyMin', 'quorum', 'passThreshold']);
+
+const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isInt = (v) => Number.isInteger(v);
+const isStr = (v) => typeof v === 'string' && v.length > 0;
+const isBool = (v) => typeof v === 'boolean';
+
+// a bylaw's valid range: percents are 0..100, counts are at least 1
+function bylawValid(key, value) {
+  if (!isInt(value)) return false;
+  if (key === 'quorum' || key === 'passThreshold') return value >= 0 && value <= 100;
+  return value >= 1;   // defaultCeiling, bountyMin
+}
+
+/**
+ * classifyProposal(proposal) — proposal = { target, newValue }. A proposal that targets a KERNEL invariant
+ * is kind 'kernel' and NOT votable (the registry cannot relax the kernel). A proposal that targets a known
+ * BYLAW is 'bylaw' and votable. Anything else is refused — you cannot propose an arbitrary parameter.
+ */
+function classifyProposal(proposal) {
+  if (!isObj(proposal)) return { ok: false, why: 'a proposal is { target, newValue }' };
+  if (!isStr(proposal.target)) return { ok: false, why: 'proposal.target must be a non-empty string' };
+  if (KERNEL_INVARIANTS.includes(proposal.target)) {
+    return { ok: true, kind: 'kernel', votable: false, why: 'a kernel invariant cannot be voted on — the registry cannot relax the kernel' };
+  }
+  if (BYLAW_KEYS.includes(proposal.target)) {
+    return { ok: true, kind: 'bylaw', votable: true, why: 'a forkable bylaw' };
+  }
+  return { ok: false, why: 'unknown target — a proposal must target a known bylaw' };
+}
+
+/**
+ * tally(electorate, votes, bylaws) — contribution-weighted. electorate = { nodeId: contribution } (a node's
+ * earned units); votes = [{ nodeId, support }]. A voter not in the electorate is ignored (no contribution,
+ * no weight). Quorum: the voting weight is at least bylaws.quorum percent of the total weight. Passed:
+ * the yes-weight is at least bylaws.passThreshold percent of the weight that voted. Integer-exact.
+ */
+function tally(electorate, votes, bylaws) {
+  if (!isObj(electorate)) return { ok: false, why: 'electorate must be an object of node to contribution' };
+  if (!Array.isArray(votes)) return { ok: false, why: 'votes must be an array of { nodeId, support }' };
+  if (!isObj(bylaws) || !isInt(bylaws.quorum) || !isInt(bylaws.passThreshold)) return { ok: false, why: 'bylaws must carry integer quorum and passThreshold percents' };
+  let totalWeight = 0;
+  for (const id of Object.keys(electorate)) {
+    if (!isInt(electorate[id]) || electorate[id] < 0) return { ok: false, why: 'each contribution must be a non-negative integer' };
+    totalWeight += electorate[id];
+  }
+  const counted = new Set();
+  let yesWeight = 0;
+  let noWeight = 0;
+  for (const v of votes) {
+    if (!isObj(v) || !isStr(v.nodeId) || !isBool(v.support)) return { ok: false, why: 'each vote is { nodeId, support: boolean }' };
+    if (!(v.nodeId in electorate)) continue;     // a non-member carries no weight
+    if (counted.has(v.nodeId)) return { ok: false, why: 'a node voted twice: ' + v.nodeId };
+    counted.add(v.nodeId);
+    if (v.support) yesWeight += electorate[v.nodeId];
+    else noWeight += electorate[v.nodeId];
+  }
+  const votedWeight = yesWeight + noWeight;
+  const quorumMet = votedWeight * 100 >= bylaws.quorum * totalWeight;
+  const passed = quorumMet && yesWeight * 100 >= bylaws.passThreshold * votedWeight;
+  return { ok: true, totalWeight, yesWeight, noWeight, votedWeight, quorumMet, passed };
+}
+
+/**
+ * enact(bylaws, proposal, votes, electorate) — the whole decision.
+ *   REFUSED_KERNEL  the proposal targets a kernel invariant — refused whatever the vote (bylaws unchanged).
+ *   INVALID_VALUE   the proposed bylaw value is out of its valid range.
+ *   NO_QUORUM       not enough contribution-weight voted.
+ *   FAILED          quorum met, but support below the threshold.
+ *   ENACTED         a bylaw change passed — the updated bylaws are returned.
+ * Returns the (possibly unchanged) bylaws so the caller carries state forward.
+ */
+function enact(bylaws, proposal, votes, electorate) {
+  if (!isObj(bylaws)) return { ok: false, why: 'bylaws must be an object' };
+  const c = classifyProposal(proposal);
+  if (!c.ok) return { ok: false, why: 'proposal: ' + c.why };
+  if (!c.votable) {
+    return { ok: true, verdict: 'REFUSED_KERNEL', bylaws, reasons: [c.why] };
+  }
+  if (!bylawValid(proposal.target, proposal.newValue)) {
+    return { ok: true, verdict: 'INVALID_VALUE', bylaws, reasons: ['the proposed value is outside the valid range for ' + proposal.target] };
+  }
+  const t = tally(electorate, votes, bylaws);
+  if (!t.ok) return { ok: false, why: 'tally: ' + t.why };
+  if (!t.quorumMet) {
+    return { ok: true, verdict: 'NO_QUORUM', bylaws, reasons: ['the voting weight did not reach quorum'], tally: t };
+  }
+  if (!t.passed) {
+    return { ok: true, verdict: 'FAILED', bylaws, reasons: ['quorum met, but support was below the threshold'], tally: t };
+  }
+  const next = { ...bylaws, [proposal.target]: proposal.newValue };
+  return { ok: true, verdict: 'ENACTED', bylaws: next, reasons: [], tally: t };
+}
+// ⟦KERNEL-END⟧
+
+const g = (id) => document.getElementById(id);
+let bylaws = { defaultCeiling: 300, bountyMin: 1, quorum: 50, passThreshold: 50 };
+let electorate = { alice: 40, bob: 30, carol: 20, dave: 10 };
+let votes = {};   // { nodeId: true|false }
+
+function renderState() {
+  g('kernel').innerHTML = KERNEL_INVARIANTS.map((k) => '<li>' + k + '</li>').join('');
+  g('bylaws').innerHTML = BYLAW_KEYS.map((k) => '<li>' + k + '<b>' + bylaws[k] + '</b></li>').join('');
+  g('b-target').innerHTML = BYLAW_KEYS.map((k) => '<option value="' + k + '">' + k + '</option>').join('')
+    + '<optgroup label="— kernel (unvotable) —">' + KERNEL_INVARIANTS.map((k) => '<option value="' + k + '">' + k + '</option>').join('') + '</optgroup>';
+  renderElect();
+}
+function renderElect() {
+  g('elect').innerHTML = Object.keys(electorate).map((id) => {
+    const w = electorate[id];
+    const v = votes[id];
+    return '<div class="voter"><span class="id">' + id + '</span><span class="w">weight ' + w + (w === 0 ? ' <span class="sybil">(fork · 0)</span>' : '') + '</span>' +
+      '<span class="vote"><button class="y ' + (v === true ? 'on' : '') + '" data-y="' + id + '">yes</button><button class="n ' + (v === false ? 'on' : '') + '" data-n="' + id + '">no</button></span></div>';
+  }).join('');
+  g('elect').querySelectorAll('button[data-y]').forEach((b) => b.addEventListener('click', () => { votes[b.dataset.y] = true; renderElect(); }));
+  g('elect').querySelectorAll('button[data-n]').forEach((b) => b.addEventListener('click', () => { votes[b.dataset.n] = false; renderElect(); }));
+}
+
+function run() {
+  const target = g('b-target').value;
+  const newValue = parseInt(g('b-value').value, 10);
+  const voteList = Object.keys(votes).map((id) => ({ nodeId: id, support: votes[id] }));
+  const r = enact(bylaws, { target, newValue }, voteList, electorate);
+  if (!r.ok) { g('verdict').textContent = 'invalid — ' + r.why; g('verdict').className = 'verdict v-bad'; g('reason').textContent = ''; g('bars').textContent = ''; return; }
+  bylaws = r.bylaws;   // carry state (unchanged unless ENACTED)
+  const cls = r.verdict === 'ENACTED' ? 'v-good' : r.verdict === 'REFUSED_KERNEL' ? 'v-bad' : 'v-warn';
+  const icon = r.verdict === 'ENACTED' ? '✓ ' : r.verdict === 'REFUSED_KERNEL' ? '🔒 ' : '✗ ';
+  g('verdict').className = 'verdict ' + cls;
+  g('verdict').textContent = icon + r.verdict.replace(/_/g, ' ');
+  g('reason').textContent = r.reasons.join(' · ') || ('bylaw ' + target + ' is now ' + newValue);
+  g('bars').innerHTML = r.tally ? ('weight: yes ' + r.tally.yesWeight + ' · no ' + r.tally.noWeight + ' · voted ' + r.tally.votedWeight + '/' + r.tally.totalWeight + ' · quorum ' + (r.tally.quorumMet ? 'met' : 'not met')) : '';
+  g('bylaws').innerHTML = BYLAW_KEYS.map((k) => '<li>' + k + '<b>' + bylaws[k] + '</b></li>').join('');   // reflect an enacted change, without rebuilding the select
+}
+
+// a preset sets the votes/electorate and returns the proposal to fill in AFTER the select is built
+const P = {
+  bylaw: () => { votes = { alice: true, bob: true }; return { target: 'defaultCeiling', value: 500 }; },
+  kernel: () => { votes = { alice: true, bob: true, carol: true, dave: true }; return { target: 'conservation', value: 0 }; },
+  money: () => { votes = { alice: true, bob: true, carol: true, dave: true }; return { target: 'no-money-out', value: 1 }; },
+  sybil: () => { electorate = { alice: 40, bob: 30, carol: 20, dave: 10, fork1: 0, fork2: 0, fork3: 0 }; votes = { fork1: true, fork2: true, fork3: true, alice: false }; return { target: 'quorum', value: 10 }; },
+};
+function load(name) {
+  bylaws = { defaultCeiling: 300, bountyMin: 1, quorum: 50, passThreshold: 50 };   // reset for a reproducible preset
+  electorate = { alice: 40, bob: 30, carol: 20, dave: 10 };
+  const p = P[name]();
+  renderState();                          // build the select from current state
+  g('b-target').value = p.target;         // set the target AFTER the select exists (was being wiped)
+  g('b-value').value = p.value;
+  run();
+}
+g('p-bylaw').addEventListener('click', () => load('bylaw'));
+g('p-kernel').addEventListener('click', () => load('kernel'));
+g('p-money').addEventListener('click', () => load('money'));
+g('p-sybil').addEventListener('click', () => load('sybil'));
+g('b-run').addEventListener('click', run);
+
+renderState();
+load('bylaw');
+</script>
+</body>
+</html>
